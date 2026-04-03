@@ -1,0 +1,565 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Tel Aviv City Hall - Facade Designer</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: #1a1a2e;
+            color: #e0e0e0;
+            min-height: 100vh;
+        }
+
+        header {
+            text-align: center;
+            padding: 16px;
+            background: #16213e;
+            border-bottom: 1px solid #0f3460;
+        }
+
+        header h1 {
+            font-size: 1.4rem;
+            font-weight: 600;
+            color: #e0e0e0;
+        }
+
+        header p {
+            font-size: 0.85rem;
+            color: #888;
+            margin-top: 4px;
+        }
+
+        main {
+            display: flex;
+            gap: 20px;
+            padding: 20px;
+            max-width: 1400px;
+            margin: 0 auto;
+            align-items: flex-start;
+        }
+
+        /* --- Editor Panel --- */
+        .editor {
+            flex: 0 0 420px;
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+        }
+
+        .palette {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            justify-content: center;
+            padding: 12px;
+            background: #16213e;
+            border-radius: 8px;
+        }
+
+        .swatch {
+            width: 36px;
+            height: 36px;
+            border-radius: 6px;
+            cursor: pointer;
+            border: 3px solid transparent;
+            transition: border-color 0.15s, transform 0.15s;
+            position: relative;
+        }
+
+        .swatch:hover { transform: scale(1.15); }
+
+        .swatch.selected {
+            border-color: #fff;
+            box-shadow: 0 0 8px rgba(255,255,255,0.5);
+        }
+
+        .swatch.off {
+            background: #333 !important;
+        }
+
+        .swatch.off::after {
+            content: '✕';
+            position: absolute;
+            inset: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 18px;
+            color: #888;
+        }
+
+        .tools {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+            justify-content: center;
+        }
+
+        .tools button {
+            padding: 6px 14px;
+            border: 1px solid #0f3460;
+            background: #16213e;
+            color: #e0e0e0;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 0.8rem;
+            transition: background 0.15s;
+        }
+
+        .tools button:hover { background: #0f3460; }
+
+        .grid-container {
+            display: grid;
+            grid-template-columns: repeat(20, 1fr);
+            grid-template-rows: repeat(12, 1fr);
+            gap: 2px;
+            aspect-ratio: 20 / 12;
+            background: #111;
+            border-radius: 8px;
+            overflow: hidden;
+            touch-action: none;
+            user-select: none;
+        }
+
+        .grid-cell {
+            background: #2a2a3a;
+            cursor: pointer;
+            transition: background-color 0.1s;
+            border-radius: 2px;
+        }
+
+        .grid-cell:hover { opacity: 0.85; }
+
+        .presets {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+            justify-content: center;
+        }
+
+        .presets button {
+            padding: 5px 10px;
+            border: 1px solid #0f3460;
+            background: #16213e;
+            color: #c0c0c0;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 0.75rem;
+            transition: background 0.15s;
+        }
+
+        .presets button:hover { background: #0f3460; }
+
+        /* --- Preview Panel --- */
+        .preview {
+            flex: 1;
+            min-width: 0;
+        }
+
+        .preview canvas {
+            width: 100%;
+            border-radius: 8px;
+            display: block;
+        }
+
+        /* --- Toast --- */
+        .toast {
+            position: fixed;
+            bottom: 24px;
+            left: 50%;
+            transform: translateX(-50%) translateY(80px);
+            background: #0f3460;
+            color: #fff;
+            padding: 10px 24px;
+            border-radius: 8px;
+            font-size: 0.9rem;
+            transition: transform 0.3s ease;
+            pointer-events: none;
+            z-index: 100;
+        }
+
+        .toast.visible { transform: translateX(-50%) translateY(0); }
+
+        /* --- Responsive --- */
+        @media (max-width: 900px) {
+            main {
+                flex-direction: column;
+                padding: 12px;
+                gap: 14px;
+            }
+
+            .editor {
+                flex: none;
+                width: 100%;
+                order: 2;
+            }
+
+            .preview {
+                order: 1;
+                width: 100%;
+            }
+
+            .palette { flex-wrap: nowrap; overflow-x: auto; justify-content: flex-start; }
+        }
+    </style>
+</head>
+<body>
+    <header>
+        <h1>Tel Aviv City Hall - Facade Designer</h1>
+        <p>Pick a color, then click or drag on the grid to paint. See the live preview on the right.</p>
+    </header>
+
+    <main>
+        <section class="editor">
+            <div class="palette" id="palette"></div>
+            <div class="tools">
+                <button onclick="clearAll()">Clear All</button>
+                <button onclick="fillAll()">Fill All</button>
+                <button onclick="undo()">Undo</button>
+                <button onclick="shareDesign()">Share Link</button>
+                <button onclick="exportPNG()">Export PNG</button>
+            </div>
+            <div class="grid-container" id="grid"></div>
+            <div class="presets">
+                <span style="color:#888; font-size:0.8rem; align-self:center;">Presets:</span>
+                <button onclick="loadPreset('israel')">Israel</button>
+                <button onclick="loadPreset('rainbow')">Rainbow</button>
+                <button onclick="loadPreset('checkerboard')">Checkerboard</button>
+                <button onclick="loadPreset('ukraine')">Ukraine</button>
+            </div>
+        </section>
+
+        <section class="preview">
+            <canvas id="canvas"></canvas>
+        </section>
+    </main>
+
+    <footer style="text-align:center; padding:12px; font-size:0.75rem; color:#666;">
+        Adapted from photo by Oren Rozen, via <a href="https://commons.wikimedia.org/wiki/File%3ATel_Aviv_City_Hall_-_Lebanon_Flag.jpg" style="color:#888;" target="_blank" rel="noopener">Wikimedia Commons</a>, CC BY-SA 4.0.
+    </footer>
+
+    <div class="toast" id="toast"></div>
+
+    <script>
+        // --- Constants ---
+        const ROWS = 12;
+        const COLS = 20;
+
+        const PALETTE = [
+            { name: 'Red',    hex: '#FF0000', char: 'R' },
+            { name: 'Green',  hex: '#00CC00', char: 'G' },
+            { name: 'Blue',   hex: '#0055FF', char: 'B' },
+            { name: 'White',  hex: '#FFFFFF', char: 'W' },
+            { name: 'Yellow', hex: '#FFFF00', char: 'Y' },
+            { name: 'Orange', hex: '#FF8800', char: 'O' },
+            { name: 'Purple', hex: '#9900CC', char: 'P' },
+            { name: 'Pink',   hex: '#FF44AA', char: 'K' },
+            { name: 'Cyan',   hex: '#00DDFF', char: 'C' },
+            { name: 'Off',    hex: null,      char: '0' },
+        ];
+
+        const CHAR_TO_COLOR = {};
+        PALETTE.forEach(p => { CHAR_TO_COLOR[p.char] = p.hex; });
+
+        // Calibrated facade bounds (fractions of image size)
+        const GRID_BOUNDS = {
+            left:   0.1173,
+            top:    0.2067,
+            right:  0.8843,
+            bottom: 0.6532
+        };
+
+        const CELL_INSET = 0.08; // fraction of cell size for gap between panels
+
+        // --- State ---
+        let grid = Array.from({ length: ROWS }, () => Array(COLS).fill(null));
+        let selectedColor = PALETTE[0]; // start with Red
+        let isPainting = false;
+        let undoStack = [];
+        let gridCells = []; // DOM references
+
+        // --- Image & Canvas ---
+        const canvas = document.getElementById('canvas');
+        const ctx = canvas.getContext('2d');
+        const buildingImg = new Image();
+        let imageLoaded = false;
+
+        buildingImg.onload = () => {
+            canvas.width = buildingImg.naturalWidth;
+            canvas.height = buildingImg.naturalHeight;
+            imageLoaded = true;
+            renderPreview();
+        };
+        buildingImg.src = 'Tel_Aviv_City_Hall_-_Lebanon_Flag.jpg';
+
+        // --- Build Palette UI ---
+        const paletteEl = document.getElementById('palette');
+        PALETTE.forEach((color, i) => {
+            const swatch = document.createElement('div');
+            swatch.className = 'swatch' + (color.hex ? '' : ' off') + (i === 0 ? ' selected' : '');
+            if (color.hex) swatch.style.background = color.hex;
+            swatch.title = color.name;
+            swatch.addEventListener('click', () => {
+                document.querySelectorAll('.swatch').forEach(s => s.classList.remove('selected'));
+                swatch.classList.add('selected');
+                selectedColor = color;
+            });
+            paletteEl.appendChild(swatch);
+        });
+
+        // --- Build Grid UI ---
+        const gridEl = document.getElementById('grid');
+        for (let r = 0; r < ROWS; r++) {
+            gridCells[r] = [];
+            for (let c = 0; c < COLS; c++) {
+                const cell = document.createElement('div');
+                cell.className = 'grid-cell';
+                cell.dataset.row = r;
+                cell.dataset.col = c;
+                gridEl.appendChild(cell);
+                gridCells[r][c] = cell;
+            }
+        }
+
+        // --- Grid Interaction (Pointer Events for mouse + touch) ---
+        function paintCell(r, c) {
+            if (grid[r][c] === selectedColor.hex) return;
+            grid[r][c] = selectedColor.hex;
+            gridCells[r][c].style.backgroundColor = selectedColor.hex || '#2a2a3a';
+            requestAnimationFrame(renderPreview);
+        }
+
+        function getCellFromEvent(e) {
+            const el = document.elementFromPoint(e.clientX, e.clientY);
+            if (el && el.classList.contains('grid-cell')) {
+                return { r: +el.dataset.row, c: +el.dataset.col };
+            }
+            return null;
+        }
+
+        gridEl.addEventListener('pointerdown', e => {
+            e.preventDefault();
+            pushUndo();
+            isPainting = true;
+            const cell = getCellFromEvent(e);
+            if (cell) paintCell(cell.r, cell.c);
+        });
+
+        gridEl.addEventListener('pointermove', e => {
+            if (!isPainting) return;
+            e.preventDefault();
+            const cell = getCellFromEvent(e);
+            if (cell) paintCell(cell.r, cell.c);
+        });
+
+        window.addEventListener('pointerup', () => { isPainting = false; });
+
+        // --- Canvas Rendering ---
+        function renderPreview() {
+            if (!imageLoaded) return;
+
+            const w = canvas.width;
+            const h = canvas.height;
+
+            // Draw base image
+            ctx.globalCompositeOperation = 'source-over';
+            ctx.drawImage(buildingImg, 0, 0, w, h);
+
+            // Compute uniform grid geometry from calibrated bounds
+            const gx = w * GRID_BOUNDS.left;
+            const gy = h * GRID_BOUNDS.top;
+            const gw = w * (GRID_BOUNDS.right - GRID_BOUNDS.left);
+            const gh = h * (GRID_BOUNDS.bottom - GRID_BOUNDS.top);
+            const cellW = gw / COLS;
+            const cellH = gh / ROWS;
+            const insetX = cellW * CELL_INSET;
+            const insetY = cellH * CELL_INSET;
+
+            // Draw color overlays with screen blend mode
+            ctx.globalCompositeOperation = 'screen';
+
+            for (let r = 0; r < ROWS; r++) {
+                for (let c = 0; c < COLS; c++) {
+                    const color = grid[r][c];
+                    if (!color) continue;
+
+                    const x = gx + c * cellW + insetX;
+                    const y = gy + r * cellH + insetY;
+
+                    ctx.fillStyle = color;
+                    ctx.globalAlpha = 0.65;
+                    ctx.fillRect(x, y, cellW - 2 * insetX, cellH - 2 * insetY);
+                }
+            }
+
+            ctx.globalAlpha = 1.0;
+            ctx.globalCompositeOperation = 'source-over';
+        }
+
+        // --- Undo ---
+        function pushUndo() {
+            undoStack.push(grid.map(row => [...row]));
+            if (undoStack.length > 50) undoStack.shift();
+        }
+
+        function undo() {
+            if (undoStack.length === 0) return;
+            grid = undoStack.pop();
+            syncGridUI();
+            renderPreview();
+        }
+
+        // --- Sync grid UI from state ---
+        function syncGridUI() {
+            for (let r = 0; r < ROWS; r++) {
+                for (let c = 0; c < COLS; c++) {
+                    gridCells[r][c].style.backgroundColor = grid[r][c] || '#2a2a3a';
+                }
+            }
+        }
+
+        // --- Tools ---
+        function clearAll() {
+            pushUndo();
+            grid = Array.from({ length: ROWS }, () => Array(COLS).fill(null));
+            syncGridUI();
+            renderPreview();
+        }
+
+        function fillAll() {
+            pushUndo();
+            grid = Array.from({ length: ROWS }, () => Array(COLS).fill(selectedColor.hex));
+            syncGridUI();
+            renderPreview();
+        }
+
+        // --- URL Sharing ---
+        function encodeGrid() {
+            let s = '';
+            for (let r = 0; r < ROWS; r++) {
+                for (let c = 0; c < COLS; c++) {
+                    const hex = grid[r][c];
+                    const entry = PALETTE.find(p => p.hex === hex);
+                    s += entry ? entry.char : '0';
+                }
+            }
+            return s;
+        }
+
+        function decodeGrid(s) {
+            if (s.length !== ROWS * COLS) return false;
+            for (let i = 0; i < s.length; i++) {
+                if (!(s[i] in CHAR_TO_COLOR)) return false;
+            }
+            const newGrid = Array.from({ length: ROWS }, () => Array(COLS).fill(null));
+            for (let r = 0; r < ROWS; r++) {
+                for (let c = 0; c < COLS; c++) {
+                    newGrid[r][c] = CHAR_TO_COLOR[s[r * COLS + c]];
+                }
+            }
+            grid = newGrid;
+            return true;
+        }
+
+        function updateHash() {
+            const encoded = encodeGrid();
+            if (encoded.replace(/0/g, '').length > 0) {
+                history.replaceState(null, '', '#' + encoded);
+            } else {
+                history.replaceState(null, '', location.pathname);
+            }
+        }
+
+        // Update hash after each paint stroke
+        window.addEventListener('pointerup', () => { updateHash(); });
+
+        function shareDesign() {
+            updateHash();
+            navigator.clipboard.writeText(location.href).then(() => {
+                showToast('Link copied to clipboard!');
+            }).catch(() => {
+                showToast('Could not copy link');
+            });
+        }
+
+        // --- Export PNG ---
+        function exportPNG() {
+            canvas.toBlob(blob => {
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = 'cityhall-design.png';
+                a.click();
+                URL.revokeObjectURL(url);
+            });
+        }
+
+        // --- Presets ---
+        const PRESETS = {
+            israel: () => {
+                const g = Array.from({ length: ROWS }, () => Array(COLS).fill('#FFFFFF'));
+                for (let r = 0; r < 2; r++)
+                    for (let c = 0; c < COLS; c++) g[r][c] = '#0055FF';
+                for (let r = 10; r < 12; r++)
+                    for (let c = 0; c < COLS; c++) g[r][c] = '#0055FF';
+                // Star of David approximation (center area blue)
+                for (let r = 4; r <= 7; r++)
+                    for (let c = 7; c <= 12; c++) g[r][c] = '#0055FF';
+                for (let c = 8; c <= 11; c++) { g[3][c] = '#0055FF'; g[8][c] = '#0055FF'; }
+                return g;
+            },
+            rainbow: () => {
+                const colors = ['#FF0000', '#FF8800', '#FFFF00', '#00CC00', '#0055FF', '#9900CC'];
+                return Array.from({ length: ROWS }, (_, r) => {
+                    const color = colors[Math.floor(r / (ROWS / colors.length))];
+                    return Array(COLS).fill(color);
+                });
+            },
+            checkerboard: () => {
+                return Array.from({ length: ROWS }, (_, r) =>
+                    Array.from({ length: COLS }, (_, c) =>
+                        (r + c) % 2 === 0 ? '#FFFFFF' : '#0055FF'
+                    )
+                );
+            },
+            ukraine: () => {
+                return Array.from({ length: ROWS }, (_, r) =>
+                    Array(COLS).fill(r < 6 ? '#0055FF' : '#FFFF00')
+                );
+            },
+        };
+
+        function loadPreset(name) {
+            if (!PRESETS[name]) return;
+            pushUndo();
+            grid = PRESETS[name]();
+            syncGridUI();
+            renderPreview();
+            updateHash();
+        }
+
+        // --- Toast ---
+        function showToast(msg) {
+            const t = document.getElementById('toast');
+            t.textContent = msg;
+            t.classList.add('visible');
+            setTimeout(() => t.classList.remove('visible'), 2000);
+        }
+
+        // --- Load from URL hash on startup ---
+        function loadFromHash() {
+            const hash = location.hash.slice(1);
+            if (hash && decodeGrid(hash)) {
+                syncGridUI();
+                renderPreview();
+            }
+        }
+
+        loadFromHash();
+    </script>
+</body>
+</html>
